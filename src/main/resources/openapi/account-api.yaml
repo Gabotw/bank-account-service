@@ -1,0 +1,585 @@
+openapi: 3.0.3
+info:
+  title: Account API
+  description: Cuentas bancarias (ahorro, corriente, plazo fijo), movimientos, transferencias y reportes.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8082
+    description: account-service directo
+tags:
+  - name: Accounts
+  - name: Movements
+  - name: Transfers
+  - name: Reports
+paths:
+  /api/v1/accounts:
+    get:
+      tags: [Accounts]
+      summary: Listar cuentas
+      operationId: findAllAccounts
+      responses:
+        '200':
+          description: Lista de cuentas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountResponse'
+    post:
+      tags: [Accounts]
+      summary: Abrir cuenta
+      description: Valida tipo/perfil del cliente (customer-service), tarjeta de crédito para VIP/PYME y deuda vencida (credit-service).
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRequest'
+      responses:
+        '201':
+          description: Cuenta abierta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/accounts/{id}:
+    get:
+      tags: [Accounts]
+      summary: Obtener cuenta por id
+      operationId: findAccountById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cuenta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Accounts]
+      summary: Actualizar titulares y firmantes
+      operationId: updateAccount
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountUpdateRequest'
+      responses:
+        '200':
+          description: Cuenta actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Accounts]
+      summary: Cerrar cuenta (solo sin saldo)
+      operationId: deleteAccount
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Cuenta cerrada
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/accounts/number/{accountNumber}:
+    get:
+      tags: [Accounts]
+      summary: Obtener cuenta por número
+      operationId: findAccountByNumber
+      parameters:
+        - name: accountNumber
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cuenta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/accounts/customer/{customerId}:
+    get:
+      tags: [Accounts]
+      summary: Cuentas de un cliente
+      operationId: findAccountsByCustomer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cuentas del cliente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountResponse'
+  /api/v1/accounts/{id}/balance:
+    get:
+      tags: [Accounts]
+      summary: Saldo disponible
+      operationId: getAccountBalance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saldo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalanceResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/accounts/{id}/transactions:
+    get:
+      tags: [Movements]
+      summary: Movimientos de la cuenta
+      operationId: findAccountTransactions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/accounts/{id}/deposits:
+    post:
+      tags: [Movements]
+      summary: Depósito
+      operationId: deposit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+      responses:
+        '201':
+          description: Depósito registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/accounts/{id}/withdrawals:
+    post:
+      tags: [Movements]
+      summary: Retiro
+      operationId: withdraw
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AmountRequest'
+      responses:
+        '201':
+          description: Retiro registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/transactions:
+    get:
+      tags: [Movements]
+      summary: Listar todos los movimientos
+      operationId: findAllTransactions
+      responses:
+        '200':
+          description: Movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+  /api/v1/transactions/{id}:
+    get:
+      tags: [Movements]
+      summary: Obtener movimiento por id
+      operationId: findTransactionById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Movimiento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/transfers:
+    post:
+      tags: [Transfers]
+      summary: Transferencia entre cuentas del banco (propias o de terceros)
+      operationId: transfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+      responses:
+        '201':
+          description: Transferencia realizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/accounts/monthly-closing:
+    post:
+      tags: [Accounts]
+      summary: Cierre mensual (ADMIN) - cobra mantenimiento y verifica el promedio diario VIP
+      operationId: monthlyClosing
+      parameters:
+        - name: period
+          in: query
+          required: false
+          description: Periodo yyyy-MM. Si no se envía se cierra el mes anterior.
+          schema:
+            type: string
+            example: '2026-11'
+      responses:
+        '200':
+          description: Resultado por cuenta (las cuentas ya cerradas en el periodo se omiten)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountClosingResult'
+        '422':
+          description: Periodo inválido o futuro
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reports/accounts/products:
+    get:
+      tags: [Reports]
+      summary: Reporte general por producto en un intervalo de fechas
+      operationId: productReport
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Reporte por producto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+components:
+  schemas:
+    AccountClosingResult:
+      type: object
+      properties:
+        accountId: {type: string}
+        accountNumber: {type: string}
+        accountType: {type: string, enum: [SAVINGS, CHECKING, FIXED_TERM]}
+        period: {type: string, example: '2026-11'}
+        maintenanceFeeCharged: {type: number}
+        balance: {type: number}
+        dailyAverage: {type: number, nullable: true}
+        minimumDailyAverage: {type: number, nullable: true}
+        vipRequirementMet: {type: boolean, nullable: true}
+    AccountType:
+      type: string
+      enum: [SAVINGS, CHECKING, FIXED_TERM]
+    TransactionType:
+      type: string
+      enum: [OPENING, DEPOSIT, WITHDRAWAL, TRANSFER_IN, TRANSFER_OUT, MAINTENANCE_FEE]
+    AccountRequest:
+      type: object
+      required: [customerId, accountType, openingAmount]
+      properties:
+        customerId:
+          type: string
+        accountType:
+          $ref: '#/components/schemas/AccountType'
+        openingAmount:
+          type: number
+          minimum: 0
+          example: 100.00
+        holders:
+          type: array
+          items:
+            type: string
+        signers:
+          type: array
+          items:
+            type: string
+    AccountUpdateRequest:
+      type: object
+      properties:
+        holders:
+          type: array
+          items:
+            type: string
+        signers:
+          type: array
+          items:
+            type: string
+    AccountResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        accountNumber:
+          type: string
+        customerId:
+          type: string
+        accountType:
+          $ref: '#/components/schemas/AccountType'
+        holders:
+          type: array
+          items:
+            type: string
+        signers:
+          type: array
+          items:
+            type: string
+        balance:
+          type: number
+        maintenanceFee:
+          type: number
+        monthlyMovementLimit:
+          type: integer
+          nullable: true
+        freeTransactions:
+          type: integer
+        transactionFee:
+          type: number
+        operationDay:
+          type: integer
+          nullable: true
+        minimumDailyAverage:
+          type: number
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    AmountRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+    TransferRequest:
+      type: object
+      required: [sourceAccountNumber, targetAccountNumber, amount]
+      properties:
+        sourceAccountNumber:
+          type: string
+        targetAccountNumber:
+          type: string
+        amount:
+          type: number
+          minimum: 0.01
+    TransferResponse:
+      type: object
+      properties:
+        sourceAccountNumber:
+          type: string
+        targetAccountNumber:
+          type: string
+        amount:
+          type: number
+        commission:
+          type: number
+        transferType:
+          type: string
+          enum: [OWN, THIRD_PARTY]
+        createdAt:
+          type: string
+          format: date-time
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        accountId:
+          type: string
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+        commission:
+          type: number
+        balanceAfter:
+          type: number
+        counterpartAccountNumber:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BalanceResponse:
+      type: object
+      properties:
+        accountNumber:
+          type: string
+        accountType:
+          $ref: '#/components/schemas/AccountType'
+        availableBalance:
+          type: number
+    ProductReport:
+      type: object
+      properties:
+        product:
+          $ref: '#/components/schemas/AccountType'
+        accountsOpened:
+          type: integer
+        transactions:
+          type: integer
+        totalCredits:
+          type: number
+        totalDebits:
+          type: number
+        totalCommissions:
+          type: number
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+        timestamp:
+          type: string
+          format: date-time
+  responses:
+    BadRequest:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BusinessRule:
+      description: Regla de negocio incumplida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unavailable:
+      description: Microservicio dependiente no disponible (circuit breaker / timeout 2s)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
